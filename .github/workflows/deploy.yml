@@ -1,0 +1,30 @@
+name: CI/CD Pipeline
+on:
+  push:
+    branches: [ "main" ]
+jobs:
+  test-build:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v3
+    - uses: actions/setup-python@v4
+      with:
+        python-version: "3.10"
+    - run: pip install -r requirements.txt && pip install pytest
+    - run: pytest -v
+    - run: docker build -t flask-todo .
+  deploy:
+    needs: test-build
+    runs-on: ubuntu-latest
+    steps:
+    - name: Deploy to VM
+      uses: appleboy/ssh-action@v0.1.10
+      with:
+        host: ${{ secrets.VM_IP }}
+        username: ${{ secrets.VM_USER }}
+        key: ${{ secrets.VM_KEY }}
+        script: |
+          cd flask-todo
+          git pull
+          docker compose down
+          docker compose up --build -d
